@@ -436,6 +436,7 @@
     //           &acabado=Estaño Brillante,Niquelado,Estaño Brillante
     //           &sede=MONTERREY&cliente=VERTIV
     //  O formato JSON: ?json=<encoded JSON array>
+    //  O formato COMPACTO (Ventas): ?oc=..&sede=..&cliente=..&d=fila|fila|...
     // ══════════════════════════════════════════════════════════
 
     function getLabelsData() {
@@ -445,11 +446,58 @@
         const reproceso = p.get('reproceso') === 'true';
         const cantReproceso = p.get('cant_reproceso') || '0';
 
+        // Opción 0: formato compacto (param "d"), el que manda Ventas.
+        //   Filas separadas por "|", campos por "~":
+        //   linea~np~rev~cant~fecha~acabado~stock~ubicacion~producir~cumple~tipoalm
+        //   "^"  = mismo valor que la fila anterior
+        //   vacío = valor por defecto (stock 0, producir = cant, cumple No, tipoalm Stock)
+        const dParam = p.get('d');
+        if (dParam) {
+            const oc = p.get('oc') || '';
+            const sede = p.get('sede') || '';
+            const cliente = p.get('cliente') || '';
+            const prev = [];
+            const labels = [];
+            dParam.split('|').forEach(row => {
+                if (!row) return;
+                const f = row.split('~');
+                const v = [];
+                for (let k = 0; k < 11; k++) {
+                    let x = f[k] !== undefined ? f[k] : '';
+                    if (x === '^') x = prev[k] !== undefined ? prev[k] : '';
+                    prev[k] = x;
+                    v[k] = x;
+                }
+                if (!v[0]) return;
+                labels.push({
+                    ordenCompraLinea: oc + v[0],
+                    ordenCompra: oc,
+                    linea: v[0],
+                    numeroParte: v[1],
+                    revision: v[2],
+                    cantidadSolicitada: v[3],
+                    fechaEntrega: v[4],
+                    acabado: v[5],
+                    stock: v[6] || '0',
+                    ubicacion: v[7],
+                    producir: v[8] !== '' ? v[8] : v[3],
+                    cumple: v[9] || 'No',
+                    tipoAlmacen: v[10] || 'Stock',
+                    sede: sede,
+                    cliente: cliente,
+                    reproceso: reproceso,
+                    cantReproceso: cantReproceso,
+                });
+            });
+            return labels;
+        }
+
         // Opción 1: JSON directo
         const jsonParam = p.get('json');
         if (jsonParam) {
             try {
-                const parsed = JSON.parse(decodeURIComponent(jsonParam));
+                let parsed;
+                try { parsed = JSON.parse(jsonParam); } catch(e1) { parsed = JSON.parse(decodeURIComponent(jsonParam)); }
                 return parsed.map(l => ({ ...l, reproceso, cantReproceso }));
             } catch(e) {
                 console.error('Error parsing JSON:', e);

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OC por Área</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+:root{
+  --bg:#0c0f14; --surface:#141820; --surface2:#1a2030; --border:#2a3348;
+  --accent:#3b82f6; --accent-dim:rgba(59,130,246,.15);
+  --text:#e2e8f0; --text-dim:#64748b; --text-muted:#475569; --amber:#f59e0b;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:linear-gradient(135deg,var(--surface),var(--surface2));border-bottom:1px solid var(--border);
+  padding:18px 32px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.header img{height:42px;display:block}
+.h-title{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--accent)}
+.h-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.wrap{padding:24px 32px 48px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 18px}
+.kpi .l{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
+.kpi .v{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;margin-top:4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.search{flex:1;min-width:220px;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:10px 14px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px}
+.search:focus{outline:none;border-color:var(--accent)}
+.sortbtn{background:var(--surface);border:1px solid var(--border);color:var(--text-dim);border-radius:10px;
+  padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer}
+.sortbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;
+  padding-bottom:10px;border-bottom:1px solid var(--border)}
+.card-h .name{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700}
+.card-h .count{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--accent);
+  background:var(--accent-dim);padding:3px 10px;border-radius:10px;white-space:nowrap}
+.card-h .count small{font-weight:400;color:var(--text-dim);font-size:10px;margin-left:4px}
+.ocs{display:flex;flex-wrap:wrap;gap:6px}
+.oc{background:var(--surface2);border:1px solid transparent;border-radius:8px;padding:5px 9px;
+  font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;line-height:1.3}
+.oc .ln{color:var(--text-dim);font-weight:400;font-size:11px;margin-left:4px}
+.oc.hit{border-color:var(--amber);background:rgba(245,158,11,.12)}
+.card.dim{opacity:.35}
+.empty{text-align:center;color:var(--text-dim);padding:60px 20px;font-size:14px}
+@media (max-width:700px){
+  .header,.wrap{padding-left:16px;padding-right:16px}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .kpi{padding:10px 12px}.kpi .v{font-size:22px}
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <img src="logo.png" alt="RUBIO">
+  <div>
+    <div class="h-title">OC por Área</div>
+    <div class="h-sub" id="sub">—</div>
+  </div>
+</div>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi"><div class="l">OC-líneas activas</div><div class="v" id="kLineas">0</div></div>
+    <div class="kpi"><div class="l">Órdenes de compra</div><div class="v" id="kOC">0</div></div>
+    <div class="kpi"><div class="l">Áreas con material</div><div class="v" id="kAreas">0</div></div>
+  </div>
+  <div class="tools">
+    <input class="search" id="q" placeholder="Buscar OC…" autocomplete="off">
+    <button class="sortbtn on" id="sCant" onclick="setSort('cant')">Más OC primero</button>
+    <button class="sortbtn" id="sNom" onclick="setSort('nom')">A → Z</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+// d = Área:OC=L1.L2,OC=L3|Área:...
+const P = new URLSearchParams(location.search);
+const filtro = P.get('filtro') || 'Todas';
+const gen = P.get('gen') || '';
+const raw = P.get('d') || '';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const areas = raw.split('|').filter(Boolean).map(seg => {
+  const i = seg.indexOf(':');
+  const nombre = i >= 0 ? seg.slice(0, i) : seg;
+  const ocs = (i >= 0 ? seg.slice(i + 1) : '').split(',').filter(Boolean).map(it => {
+    const j = it.indexOf('=');
+    const oc = j >= 0 ? it.slice(0, j) : it;
+    const lineas = (j >= 0 ? it.slice(j + 1) : '').split('.').filter(Boolean)
+      .sort((a, b) => (parseInt(a.slice(1)) || 0) - (parseInt(b.slice(1)) || 0));
+    return { oc, lineas };
+  }).sort((a, b) => a.oc.localeCompare(b.oc));
+  const nLineas = ocs.reduce((s, o) => s + Math.max(1, o.lineas.length), 0);
+  return { nombre, ocs, nLineas };
+});
+
+document.getElementById('sub').textContent =
+  (filtro === 'Todas' ? 'Todas las áreas' : filtro) + (gen ? ' · ' + gen : '');
+const ocUnicas = new Set(); areas.forEach(a => a.ocs.forEach(o => ocUnicas.add(o.oc)));
+document.getElementById('kLineas').textContent = areas.reduce((s, a) => s + a.nLineas, 0).toLocaleString('es-MX');
+document.getElementById('kOC').textContent = ocUnicas.size.toLocaleString('es-MX');
+document.getElementById('kAreas').textContent = areas.length;
+
+let orden = 'cant';
+function setSort(o){
+  orden = o;
+  document.getElementById('sCant').classList.toggle('on', o === 'cant');
+  document.getElementById('sNom').classList.toggle('on', o === 'nom');
+  render();
+}
+function render(){
+  const q = document.getElementById('q').value.trim().toUpperCase();
+  const lista = [...areas].sort((a, b) => orden === 'cant'
+    ? (b.nLineas - a.nLineas) || a.nombre.localeCompare(b.nombre)
+    : a.nombre.localeCompare(b.nombre));
+  if (!lista.length) {
+    document.getElementById('grid').innerHTML = '<div class="empty">No hay órdenes activas' +
+      (filtro !== 'Todas' ? ' en ' + esc(filtro) : '') + '.</div>';
+    return;
+  }
+  document.getElementById('grid').innerHTML = lista.map(a => {
+    let hits = 0;
+    const chips = a.ocs.map(o => {
+      const full = o.lineas.map(l => o.oc + l).join(' ') + ' ' + o.oc;
+      const hit = q && full.toUpperCase().includes(q);
+      if (hit) hits++;
+      const ln = o.lineas.length ? `<span class="ln">${o.lineas.map(esc).join(' ')}</span>` : '';
+      return `<div class="oc${hit ? ' hit' : ''}" title="${esc(o.lineas.map(l => o.oc + l).join(', ') || o.oc)}">${esc(o.oc)}${ln}</div>`;
+    }).join('');
+    const dim = q && hits === 0 ? ' dim' : '';
+    return `<div class="card${dim}">
+      <div class="card-h">
+        <div class="name">${esc(a.nombre)}</div>
+        <div class="count">${a.nLineas}<small>${a.ocs.length !== a.nLineas ? 'líneas · ' + a.ocs.length + ' OC' : (a.nLineas === 1 ? 'línea' : 'líneas')}</small></div>
+      </div>
+      <div class="ocs">${chips}</div>
+    </div>`;
+  }).join('');
+}
+document.getElementById('q').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>

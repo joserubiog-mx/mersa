@@ -245,6 +245,7 @@
         .timeline-dot.empaque { border-color: var(--purple); }
         .timeline-dot.enviado { border-color: var(--green); }
         .timeline-dot.contabilidad { border-color: var(--amber); }
+        .timeline-dot.entrada { border-color: var(--text-dim); }
         .timeline-dot.active { background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
 
         .timeline-card {
@@ -286,6 +287,40 @@
         .tag-empaque { background: var(--purple-dim); color: var(--purple); }
         .tag-enviado { background: var(--green-dim); color: var(--green); }
         .tag-contabilidad { background: var(--amber-dim); color: var(--amber); }
+        .tag-entrada { background: rgba(100,116,139,.15); color: #94a3b8; }
+
+        /* Grupo de parciales de una misma área/proceso */
+        .proc-chip {
+            font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600;
+            color: var(--text-dim); background: var(--surface2);
+            padding: 2px 8px; border-radius: 6px; margin-left: 8px;
+        }
+        .grupo-resumen {
+            display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+            font-size: 12px; color: var(--text-dim); margin-bottom: 10px;
+        }
+        .grupo-resumen strong { color: var(--text); }
+        .estado-chip {
+            font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+            padding: 3px 9px; border-radius: 10px; letter-spacing: .5px;
+        }
+        .estado-chip.completo { background: var(--green-dim); color: var(--green); }
+        .estado-chip.abierto { background: var(--amber-dim); color: var(--amber); }
+        .parciales { display: flex; flex-direction: column; gap: 6px; }
+        .parcial-row {
+            display: grid; grid-template-columns: 92px 90px 1fr; gap: 10px; align-items: baseline;
+            background: var(--surface2); border-radius: 8px; padding: 8px 12px; font-size: 12px;
+        }
+        .parcial-row .p-tipo { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+        .parcial-row .p-tipo.total { color: var(--green); }
+        .parcial-row .p-tipo.parcial { color: var(--amber); }
+        .parcial-row .p-cant { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--text); }
+        .parcial-row .p-meta { color: var(--text-dim); }
+        .parcial-row .p-meta strong { color: var(--text); font-weight: 600; }
+        @media (max-width: 768px) {
+            .parcial-row { grid-template-columns: 80px 1fr; }
+            .parcial-row .p-meta { grid-column: 1 / -1; }
+        }
 
         .timeline-meta {
             display: flex; flex-wrap: wrap; gap: 14px;
@@ -574,8 +609,10 @@
         // Timeline: proceso normal y reprocesos por separado
         const normales = registros.filter(r => !esRepro(r));
         const repros = registros.filter(esRepro);
-        renderTimeline(normales, 'timeline');
-        document.getElementById('countProceso').textContent = normales.length;
+        const grupos = agruparParciales(normales, parseFloat(cant) || 0);
+        renderTimelineAgrupado(grupos, 'timeline');
+        document.getElementById('countProceso').textContent =
+            grupos.length + ' etapa' + (grupos.length !== 1 ? 's' : '') + ' · ' + normales.length + ' mov.';
         if (repros.length > 0) {
             renderTimeline(repros, 'timelineRepro');
             document.getElementById('countRepro').textContent = repros.length;
@@ -587,11 +624,12 @@
 
     function getAreaType(area) {
         const a = area.toLowerCase();
-        if (a === 'ventas') return 'ventas';
+        if (a.startsWith('entrada') && a !== 'entrada acabado') return 'entrada';
+        if (a === 'ventas' || a === 'ventas standby') return 'ventas';
         if (a === 'gerencia') return 'gerencia';
         if (a === 'desarrollo') return 'desarrollo';
         if (a.includes('ingenieria') || a.includes('calidad')) return 'revision';
-        if (a === 'empaque') return 'empaque';
+        if (a === 'empaque' || a === 'inserto empaque') return 'empaque';
         if (a === 'tarimas') return 'enviado';
         if (a.includes('acabado') || a.includes('maquila')) return 'acabado';
         if (a === 'facturas' || a === 'contabilidad') return 'contabilidad';
@@ -604,7 +642,7 @@
         const labels = {
             ventas: 'VENTAS', gerencia: 'GERENCIA', desarrollo: 'DESARROLLO',
             revision: 'REVISIÓN', acabado: 'ACABADO', produccion: 'PRODUCCIÓN',
-            empaque: 'EMPAQUE', enviado: 'ENVIADO', contabilidad: 'CONTABILIDAD'
+            empaque: 'EMPAQUE', enviado: 'ENVIADO', contabilidad: 'CONTABILIDAD', entrada: 'ENTRADA'
         };
         return `<span class="area-tag tag-${type}">${labels[type] || 'PRODUCCIÓN'}</span>`;
     }
@@ -684,6 +722,118 @@
                     </div>
                 </div>
             `;
+        }).join('');
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  AGRUPAR PARCIALES
+    //  Los envíos "Parcial"/"Total" de la misma área (y mismo Número de Proceso,
+    //  si lo trae) se juntan en una sola etapa hasta que llega el "Total".
+    //  Si después vuelve a aparecer el área (otro proceso, o después del Total),
+    //  se crea una etapa nueva. Los movimientos sin Parcial/Total van solos.
+    // ══════════════════════════════════════════════════════════
+    function tipoPT(r) {
+        const t = (r.tipoEnvio || '').trim().toLowerCase();
+        if (t.startsWith('total')) return 'total';
+        if (t.startsWith('parcial')) return 'parcial';
+        return '';
+    }
+    // La etapa se cierra con un "Total" cuando lo enviado + desperdiciado ya cubre la
+    // cantidad solicitada (menos lo que desperdiciaron las áreas anteriores) (si un área manda "Total" de cada lote que recibió, los lotes
+    // se siguen juntando hasta completar la orden).
+    function agruparParciales(regs, cantSol) {
+        const grupos = [];
+        const abiertos = {};
+        let despAcum = 0;   // desperdicio de todas las áreas hasta este movimiento
+        regs.forEach(r => {
+            despAcum += r.cantidadDesperdicio;
+            const pt = tipoPT(r);
+            const key = r.area + '|' + (r.proceso || '');
+            let g = (pt && abiertos[key]) ? abiertos[key] : null;
+            if (!g) {
+                g = { area: r.area, proceso: r.proceso || '', movs: [], acum: 0 };
+                grupos.push(g);
+            }
+            g.movs.push(r);
+            g.acum += r.cantidadEnviada + r.cantidadDesperdicio;
+            // lo que puede llegar a esta área = solicitada − desperdicio previo de otras áreas
+            const meta = cantSol - (despAcum - g.movs.reduce((s, m) => s + m.cantidadDesperdicio, 0));
+            const cubre = !(cantSol > 0) || g.acum >= meta;
+            if (pt === 'total' && cubre) { delete abiertos[key]; g.cerrado = true; }
+            else if (pt) abiertos[key] = g;
+        });
+        return grupos;
+    }
+    function fechaCorta(s) {
+        // "12-Nov-2026 10:30:00" → "12-Nov-2026 10:30"
+        return (s || '').replace(/(\d{1,2}:\d{2}):\d{2}/, '$1');
+    }
+    function renderTimelineAgrupado(grupos, contenedor) {
+        const el = document.getElementById(contenedor);
+        if (grupos.length === 0) { el.innerHTML = '<div class="timeline-empty">Sin movimientos</div>'; return; }
+        el.innerHTML = grupos.map((g, i) => {
+            const type = getAreaType(g.area);
+            const isLast = i === grupos.length - 1;
+            const dotClass = isLast ? `${type} active` : type;
+            const procChip = g.proceso ? `<span class="proc-chip">${g.proceso}</span>` : '';
+            const header = `
+                <div class="timeline-card-header">
+                    <div class="area-name">${g.area}${procChip}</div>
+                    ${getAreaTag(g.area, '')}
+                </div>`;
+            let body = '';
+            const conPT = g.movs.some(m => tipoPT(m));
+            if (g.movs.length === 1 && !conPT) {
+                // Movimiento único (Ventas, Entradas, Revisión...): como antes
+                const r = g.movs[0];
+                let meta = '';
+                if (r.tipoEnvio && r.tipoEnvio !== 'Revision') meta += `<div class="meta-item">Tipo: <strong>${r.tipoEnvio}</strong></div>`;
+                if (r.cantidadEnviada > 0) meta += `<div class="meta-item">Enviadas: <strong>${r.cantidadEnviada}</strong></div>`;
+                if (r.cantidadDesperdicio > 0) meta += `<div class="meta-item">Desperdicio: <strong style="color:var(--red)">${r.cantidadDesperdicio}</strong></div>`;
+                if (r.operador) meta += `<div class="meta-item">Operador: <strong>${r.operador}</strong></div>`;
+                if (r.maquina) meta += `<div class="meta-item">Máquina: <strong>${r.maquina}</strong></div>`;
+                meta += `<div class="meta-item">Fecha: <strong>${fechaCorta(r.fechaRegistro)}</strong></div>`;
+                body = `<div class="timeline-meta">${meta}</div>`;
+                if (r.siguienteArea) body += `<div class="next-area-arrow">→ Siguiente: <strong>${r.siguienteArea}</strong></div>`;
+            } else {
+                // Etapa con parciales
+                const totEnv = g.movs.reduce((s, m) => s + m.cantidadEnviada, 0);
+                const totDesp = g.movs.reduce((s, m) => s + m.cantidadDesperdicio, 0);
+                const completo = !!g.cerrado;
+                let nParcial = 0;
+                const filas = g.movs.map(m => {
+                    const pt = tipoPT(m);
+                    let etiqueta = m.tipoEnvio || 'Envío';
+                    if (pt === 'parcial') { nParcial++; etiqueta = 'Parcial ' + nParcial; }
+                    if (pt === 'total') etiqueta = 'Total';
+                    let meta = `<strong>${fechaCorta(m.fechaRegistro)}</strong>`;
+                    if (m.operador) meta += ` · ${m.operador}`;
+                    if (m.maquina) meta += ` · ${m.maquina}`;
+                    if (m.cantidadDesperdicio > 0) meta += ` · <span style="color:var(--red)">Desp. ${m.cantidadDesperdicio}</span>`;
+                    if (m.siguienteArea) meta += ` · → ${m.siguienteArea}`;
+                    return `
+                        <div class="parcial-row">
+                            <div class="p-tipo ${pt}">${etiqueta}</div>
+                            <div class="p-cant">${m.cantidadEnviada} pzas</div>
+                            <div class="p-meta">${meta}</div>
+                        </div>`;
+                }).join('');
+                const sigs = [...new Set(g.movs.map(m => m.siguienteArea).filter(Boolean))];
+                body = `
+                    <div class="grupo-resumen">
+                        <span class="estado-chip ${completo ? 'completo' : 'abierto'}">${completo ? '✓ COMPLETO' : '◐ PARCIAL — EN PROCESO'}</span>
+                        <span>Enviadas: <strong>${totEnv}</strong></span>
+                        ${totDesp > 0 ? `<span>Desperdicio: <strong style="color:var(--red)">${totDesp}</strong></span>` : ''}
+                        <span>${g.movs.length} envío${g.movs.length !== 1 ? 's' : ''}</span>
+                    </div>
+                    <div class="parciales">${filas}</div>
+                    ${sigs.length ? `<div class="next-area-arrow">→ Siguiente: <strong>${sigs.join(' · ')}</strong></div>` : ''}`;
+            }
+            return `
+                <div class="timeline-item" style="animation-delay: ${i * 0.08}s">
+                    <div class="timeline-dot ${dotClass}"></div>
+                    <div class="timeline-card">${header}${body}</div>
+                </div>`;
         }).join('');
     }
 

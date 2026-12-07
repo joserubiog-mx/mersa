@@ -147,20 +147,6 @@
       </table>
     </div>
 
-    <div class="chart-panel" id="saltPanel" style="display:none;">
-      <h2 style="color:var(--bad);">Órdenes saltadas</h2>
-      <table class="dist-table">
-        <thead>
-          <tr>
-            <th style="text-align:left;">Orden de Compra / Línea</th>
-            <th style="text-align:left;">La registró después</th>
-          </tr>
-        </thead>
-        <tbody id="saltTbody"></tbody>
-      </table>
-      <div class="foot" id="saltNota" style="text-align:left;margin-top:10px;"></div>
-    </div>
-
     <div class="chart-panel" id="distPanel" style="display:none;">
       <h2>Distribución desde Entrada Acabado</h2>
       <table class="dist-table">
@@ -209,10 +195,6 @@
   const hasta = p.get('hasta') || '';
   const esp = parseInt(p.get('esp') || '0', 10);
   const salt = parseInt(p.get('salt') || '0', 10);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const saltItems = (p.get('saltlist') || '')
-    ? p.get('saltlist').split('§').map(r => { const c = r.split('¦'); return { oc: c[0] || '', area: c[1] || '' }; })
-    : [];
   // Lista de excluidas: filas §, campos ¦ -> oc¦np  (NO doble-decodificar)
   const exclistRaw = p.get('exclist') || '';
   const excItems = exclistRaw
@@ -235,12 +217,6 @@
   document.getElementById('cPct').textContent = pct + '%';
   document.getElementById('cEsp').textContent = esp;
   document.getElementById('cSalt').textContent = salt;
-  if (saltItems.length > 0) {
-    document.getElementById('saltTbody').innerHTML = saltItems.map(it =>
-      '<tr><td><b>' + esc(it.oc) + '</b></td><td>' + esc(it.area || '—') + '</td></tr>').join('');
-    if (salt > saltItems.length) document.getElementById('saltNota').textContent = 'Se muestran ' + saltItems.length + ' de ' + salt + '.';
-    document.getElementById('saltPanel').style.display = 'block';
-  }
 
   // ── Lista de excluidas (si hay items; en ambos modos) ──
   if (excItems.length > 0) {

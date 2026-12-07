@@ -35,7 +35,7 @@
   .head h1{font-size:22px;font-weight:700;letter-spacing:.3px;}
   .head .sub{color:var(--muted);font-size:13px;}
   .area-name{color:var(--accent);font-weight:700;}
-  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:28px;}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px;}
   .card{
     background:var(--panel);border:1px solid var(--line);border-radius:12px;
     padding:20px;text-align:center;
@@ -59,7 +59,7 @@
   .dist-bar span{display:block;height:100%;border-radius:4px;}
   .card .hint{color:var(--muted);font-size:11px;margin-top:4px;opacity:.8}
   .regla{color:var(--muted);font-size:13px;line-height:1.5;margin:-12px 0 24px}
-  @media (max-width:760px){ .cards{grid-template-columns:repeat(2,1fr);} .card.pct-card{grid-column:1 / -1;} }
+  @media (max-width:640px){ .cards{grid-template-columns:repeat(2,1fr);} }
 </style>
 </head>
 <body>
@@ -88,6 +88,11 @@
         <div class="num" id="cSalt" style="color:var(--bad)">0</div>
         <div class="lbl">Saltadas</div>
         <div class="hint">Otra área la registró</div>
+      </div>
+      <div class="card">
+        <div class="num" id="cExc" style="color:var(--warn)">0</div>
+        <div class="lbl">Sin registro previo</div>
+        <div class="hint">Nadie se la mandó a esta área</div>
       </div>
       <div class="card pct-card">
         <div class="num pct-big" id="cPct">0%</div>
@@ -217,6 +222,7 @@
   document.getElementById('cPct').textContent = pct + '%';
   document.getElementById('cEsp').textContent = esp;
   document.getElementById('cSalt').textContent = salt;
+  document.getElementById('cExc').textContent = exc;
 
   // ── Lista de excluidas (si hay items; en ambos modos) ──
   if (excItems.length > 0) {

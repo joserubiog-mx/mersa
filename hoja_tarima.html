@@ -605,8 +605,10 @@
             'chica':    { depth: 60,  width: 54,  height: 40, peso: 7.4 },
             'mediana':  { depth: 60,  width: 103, height: 40, peso: 13 },
             'grande':   { depth: 120, width: 100, height: 40, peso: 23.8 },
+            'extra grande': { depth: 200, width: 100, height: 40, peso: 37 },
+            'extragrande':  { depth: 200, width: 100, height: 40, peso: 37 },
         };
-        const tam = tamanos[(header.tamano || '').toLowerCase()] || tamanos['chica'];
+        const tam = tamanos[(header.tamano || '').toLowerCase().trim().replace(/\s+/g, ' ')] || tamanos['chica'];
 
         // Número de calle según la opción de tarima (Packing Delaware 1932 / 975)
         const numMatch = (header.tarima || '').match(/(\d+)\s*$/);
@@ -706,8 +708,10 @@
             'chica':    { depth: 60,  width: 54,  height: 40, peso: 7.4 },
             'mediana':  { depth: 60,  width: 103, height: 40, peso: 13 },
             'grande':   { depth: 120, width: 100, height: 40, peso: 23.8 },
+            'extra grande': { depth: 200, width: 100, height: 40, peso: 37 },
+            'extragrande':  { depth: 200, width: 100, height: 40, peso: 37 },
         };
-        const tam = tamanos[(header.tamano || '').toLowerCase()] || tamanos['chica'];
+        const tam = tamanos[(header.tamano || '').toLowerCase().trim().replace(/\s+/g, ' ')] || tamanos['chica'];
 
         let rows = '';
         let totalPaquetes = 0;
@@ -801,8 +805,10 @@
             'chica':    { depth: 60,  width: 54,  height: 40, peso: 7.4 },
             'mediana':  { depth: 60,  width: 103, height: 40, peso: 13 },
             'grande':   { depth: 120, width: 100, height: 40, peso: 23.8 },
+            'extra grande': { depth: 200, width: 100, height: 40, peso: 37 },
+            'extragrande':  { depth: 200, width: 100, height: 40, peso: 37 },
         };
-        const tam = tamanos[(header.tamano || '').toLowerCase()] || tamanos['chica'];
+        const tam = tamanos[(header.tamano || '').toLowerCase().trim().replace(/\s+/g, ' ')] || tamanos['chica'];
 
         let rows = '';
         let totalPaquetes = 0;
@@ -896,8 +902,10 @@
             'chica':    { depth: 60,  width: 54,  height: 40, peso: 7.4 },
             'mediana':  { depth: 60,  width: 103, height: 40, peso: 13 },
             'grande':   { depth: 120, width: 100, height: 40, peso: 23.8 },
+            'extra grande': { depth: 200, width: 100, height: 40, peso: 37 },
+            'extragrande':  { depth: 200, width: 100, height: 40, peso: 37 },
         };
-        const tam = tamanos[(header.tamano || '').toLowerCase()] || tamanos['chica'];
+        const tam = tamanos[(header.tamano || '').toLowerCase().trim().replace(/\s+/g, ' ')] || tamanos['chica'];
 
         let rows = '';
         let totalPaquetes = 0;

@@ -107,23 +107,16 @@
     margin-bottom: 4px;
   }
 
-  /* 3 paneles: en pantalla ancha van en una fila */
+  /* 4 paneles en cuadrícula de 2 x 2 */
   main {
     max-width: 1280px;
     margin: 0 auto;
     padding: 20px 32px 40px;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
-  @media (max-width: 1100px) {
-    main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    main > section:last-child { grid-column: 1 / -1; }
-  }
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; }
-    main > section:last-child { grid-column: auto; }
-  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
   @media (max-width: 600px) {
     .head-inner, .totals, main { padding-left: 16px; padding-right: 16px; }
   }
@@ -216,7 +209,6 @@
     .toggle { display: none; }
     section, .totals > div { break-inside: avoid; background: #fff; border-color: #ccc; }
     main { grid-template-columns: 1fr; }
-    main > section:last-child { grid-column: auto; }
   }
 </style>
 </head>
@@ -250,7 +242,7 @@
     new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
   // Formato por registro: nombre;;piezas;;solicitudes  | registros separados por ~~
-  // Parámetros de la URL: p = productos, m = motivos, x = extravío, desde, hasta
+  // Parámetros de la URL: p = productos, a = áreas, m = motivos, x = extravío, desde, hasta
   function parse(raw) {
     if (!raw) return [];
     return raw.split('~~').map(function (row) {
@@ -267,12 +259,14 @@
   if (params.get('demo') === '1') {
     data = {
       productos: parse('Guantes de nitrilo;;340;;52~~Lentes de seguridad;;128;;60~~Tapones auditivos;;500;;41~~Cubrebocas KN95;;260;;33~~Guantes anticorte;;96;;38~~Careta para esmerilar;;22;;19~~Botas de seguridad;;18;;18~~Mangas anticorte;;40;;12~~Chaleco reflejante;;15;;11~~Mandil de carnaza;;9;;8~~Casco;;7;;7'),
+      areas: parse('Producción;;520;;95~~Maquinados;;310;;70~~Almacén;;120;;28~~Mantenimiento;;95;;34~~Calidad;;60;;22~~Embarques;;45;;15~~Administración;;20;;8'),
       motivos: parse('Desgaste;;620;;110~~Ingreso de personal;;210;;35~~Reposición por Extravío;;140;;40~~Daño en operación;;160;;28~~Cambio de área;;50;;9'),
       extravio: parse('Carlos Ruiz;;22;;9~~Luis Gómez;;18;;7~~Juan Pérez;;15;;5~~Rosa Díaz;;14;;6~~Pedro Sánchez;;12;;4~~Ana Torres;;9;;3~~Jorge Ramírez;;8;;3~~Elena Cruz;;6;;2~~Miguel Flores;;4;;1')
     };
   } else {
     data = {
       productos: parse(params.get('p')),
+      areas: parse(params.get('a')),
       motivos: parse(params.get('m')),
       extravio: parse(params.get('x'))
     };
@@ -286,7 +280,7 @@
       desde ? 'Desde el ' + desde : 'Hasta el ' + hasta;
   }
 
-  const hasData = data.productos.length || data.motivos.length || data.extravio.length;
+  const hasData = data.productos.length || data.areas.length || data.motivos.length || data.extravio.length;
 
   if (!hasData) {
     app.innerHTML =
@@ -301,6 +295,7 @@
     '<div class="totals" id="totals"></div>' +
     '<main>' +
       panel('productos', 'Productos con más salidas') +
+      panel('areas', 'Áreas que más solicitan') +
       panel('motivos', 'Motivos de solicitud') +
       panel('extravio', 'Personas con más reposiciones por extravío') +
     '</main>';
@@ -368,7 +363,7 @@
       '<div><strong>' + fmt(prods) + '</strong>productos distintos</div>';
   }
 
-  function renderAll() { ['productos', 'motivos', 'extravio'].forEach(render); }
+  function renderAll() { ['productos', 'areas', 'motivos', 'extravio'].forEach(render); }
 
   document.querySelectorAll('.toggle button').forEach(function (btn) {
     btn.addEventListener('click', function () {
